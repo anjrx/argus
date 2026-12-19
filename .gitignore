@@ -1,0 +1,25 @@
+# Python & virtual environments
+.venv/
+.venv-sdk-test/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Runtime logs & generated reports
+logs/
+reports/
+
+# Internal strategy, thesis, and roadmap docs (keep local only)
+business_1_thesis.md
+*_thesis.md
+IMPLEMENTATION_PLAN*.md
+
+# Editor & OS files
+.DS_Store
+*.code-workspace

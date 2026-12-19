@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>argus — Live Proof-of-Value Telemetry</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #121826;
+      --panel-2: #171f30;
+      --border: #232d42;
+      --text: #e6edf7;
+      --muted: #8b9ab5;
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.14);
+      --blue: #38bdf8;
+      --blue-soft: rgba(56, 189, 248, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --purple: #a78bfa;
+      --purple-soft: rgba(167, 139, 250, 0.14);
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: radial-gradient(circle at top right, #131c31 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      padding: 28px 24px 48px;
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1220px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #22c55e, #38bdf8);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #071019;
+      font-size: 18px;
+      letter-spacing: -0.5px;
+    }
+
+    .brand h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .brand p {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    .dot.offline { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .dot.shadow { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      border-color: #3b4b6b;
+      background: #1e283d;
+    }
+
+    button.shadow-active {
+      background: var(--amber-soft);
+      border-color: var(--amber);
+      color: #fcd34d;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 980px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: var(--mono);
+    }
+
+    .badge-green { background: var(--green-soft); color: var(--green); }
+    .badge-blue { background: var(--blue-soft); color: var(--blue); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); }
+    .badge-red { background: var(--red-soft); color: var(--red); }
+    .badge-purple { background: var(--purple-soft); color: var(--purple); }
+
+    .kpi-value {
+      font-size: 32px;
+      font-weight: 800;
+      font-family: var(--mono);
+      letter-spacing: -0.8px;
+      margin-bottom: 6px;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 920px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 10px 6px;
+      border-bottom: 1px solid rgba(35, 45, 66, 0.55);
+      font-family: var(--mono);
+      font-size: 12.5px;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .provider-name {
+      font-family: var(--sans);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      background: #1d263b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #22c55e);
+      transition: width 0.35s ease;
+    }
+
+    .stacked-bar {
+      display: flex;
+      height: 22px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #1d263b;
+      margin: 12px 0 14px;
+    }
+
+    .seg-spent { background: #38bdf8; transition: width 0.35s ease; }
+    .seg-routing { background: #22c55e; transition: width 0.35s ease; }
+    .seg-loop { background: #a78bfa; transition: width 0.35s ease; }
+
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .legend-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .legend-label {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .legend-val {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .meta-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+
+    .meta-box .k { color: var(--muted); font-size: 11px; margin-bottom: 3px; }
+    .meta-box .v { font-family: var(--mono); font-weight: 600; color: var(--text); }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+      font-family: var(--mono);
+    }
+
+    .error-banner {
+      display: none;
+      background: var(--red-soft);
+      border: 1px solid var(--red);
+      color: #fca5a5;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">ar</div>
+        <div>
+          <h1>argus Telemetry</h1>
+          <p>Pre-Signing Spend Firewall, Loop Circuit-Breaker &amp; Smart x402 Execution Router</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <span class="pill" id="conn-pill">
+          <span class="dot" id="conn-dot"></span>
+          <span id="conn-text">Connecting...</span>
+        </span>
+        <span class="pill" id="mode-pill">
+          <span class="dot" id="mode-dot"></span>
+          <span id="mode-text">ACTIVE BLOCK</span>
+        </span>
+        <button id="btn-shadow" type="button">Toggle Shadow Mode</button>
+        <button id="btn-reset" type="button">Reset Metrics</button>
+      </div>
+    </header>
+
+    <div class="error-banner" id="error-banner">
+      Cannot reach argus proxy at <span id="api-base-label"></span>. Start the proxy on port 8000 and this view will reconnect automatically.
+    </div>
+
+    <!-- 4 Hero Proof-of-Value KPI Cards -->
+    <section class="kpi-grid">
+      <div class="card">
+        <div class="card-label">
+          <span>Total Dollars Saved</span>
+          <span class="badge badge-green" id="savings-pct-badge">0.0%</span>
+        </div>
+        <div class="kpi-value" style="color: var(--green);" id="kpi-saved">$0.0000</div>
+        <div class="kpi-sub" id="kpi-saved-sub">Routing $0.0000 + Blocks $0.0000</div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">
+          <span>Proxy p95 Overhead</span>
+          <span class="badge badge-blue" id="p95-badge">&lt; 15 ms</span>
+        </div>
+        <div class="kpi-value" style="color: var(--blue);" id="kpi-p95">0.00 ms</div>
+        <div class="kpi-sub" id="kpi-p95-sub">p50 0.00 ms | p99 0.00 ms</div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">
+          <span>Runaway Loops Killed</span>
+          <span class="badge badge-purple" id="loops-badge">$0.00 saved</span>
+        </div>
+        <div class="kpi-value" style="color: var(--purple);" id="kpi-loops">0</div>
+        <div class="kpi-sub" id="kpi-loops-sub">Total blocked: 0 | Cap blocks: 0</div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">
+          <span>Provider Failovers</span>
+          <span class="badge badge-amber" id="calls-badge">0 calls</span>
+        </div>
+        <div class="kpi-value" style="color: var(--amber);" id="kpi-failovers">0</div>
+        <div class="kpi-sub" id="kpi-failovers-sub">Smart routed: 0 | Errors: 0</div>
+      </div>
+    </section>
+
+    <!-- Lower Panels: Router Leaderboard + Spend & Firewall Breakdown -->
+    <section class="two-col">
+      <div class="card">
+        <div class="section-title">
+          <span>Smart Router Leaderboard (Live EWMA)</span>
+          <span class="badge badge-blue" id="best-provider-badge">Best: —</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Score</th>
+              <th>Cost</th>
+              <th>Latency</th>
+              <th>Err %</th>
+              <th>Win Rate</th>
+            </tr>
+          </thead>
+          <tbody id="router-tbody">
+            <tr><td colspan="6" style="color: var(--muted); text-align: center; padding: 20px;">Waiting for traffic...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>Verified Spend vs. Naive Baseline</span>
+          <span class="badge badge-green" id="baseline-badge">Naive $0.00</span>
+        </div>
+
+        <div class="stacked-bar">
+          <div class="seg-spent" id="bar-spent" style="width: 0%"></div>
+          <div class="seg-routing" id="bar-routing" style="width: 0%"></div>
+          <div class="seg-loop" id="bar-loop" style="width: 0%"></div>
+        </div>
+
+        <div class="legend">
+          <div class="legend-item">
+            <div class="legend-label"><span class="swatch" style="background:#38bdf8;"></span>Actual Spend</div>
+            <div class="legend-val" id="leg-spent">$0.0000</div>
+          </div>
+          <div class="legend-item">
+            <div class="legend-label"><span class="swatch" style="background:#22c55e;"></span>Router Saved</div>
+            <div class="legend-val" id="leg-routing">$0.0000</div>
+          </div>
+          <div class="legend-item">
+            <div class="legend-label"><span class="swatch" style="background:#a78bfa;"></span>Blocks Saved</div>
+            <div class="legend-val" id="leg-blocks">$0.0000</div>
+          </div>
+        </div>
+
+        <div class="meta-grid">
+          <div class="meta-box">
+            <div class="k">Async Call Log (JSONL)</div>
+            <div class="v" id="meta-log">0 written / 0 dropped</div>
+          </div>
+          <div class="meta-box">
+            <div class="k">Shadow Would-Block</div>
+            <div class="v" id="meta-shadow">0 calls ($0.0000)</div>
+          </div>
+          <div class="meta-box">
+            <div class="k">Firewall Caps</div>
+            <div class="v" id="meta-caps">$0.10 call / $0.50 task</div>
+          </div>
+          <div class="meta-box">
+            <div class="k">Loop Circuit-Breaker</div>
+            <div class="v" id="meta-loop">Max 3 calls / 60s</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer id="footer-status">Polling /metrics every 2s...</footer>
+  </div>
+
+  <script>
+    const API_BASE = window.location.protocol.startsWith("http")
+      ? window.location.origin
+      : "http://127.0.0.1:8000";
+
+    document.getElementById("api-base-label").textContent = API_BASE;
+
+    let currentShadowMode = false;
+
+    function fmtUsd(val, digits = 4) {
+      const n = Number(val || 0);
+      return "$" + n.toFixed(digits);
+    }
+
+    function fmtMs(val) {
+      return Number(val || 0).toFixed(2) + " ms";
+    }
+
+    function renderMetrics(m) {
+      currentShadowMode = Boolean(m.shadow_mode);
+
+      // Header pills
+      document.getElementById("error-banner").style.display = "none";
+      document.getElementById("conn-dot").className = "dot";
+      document.getElementById("conn-text").textContent = "Live • 2s poll";
+
+      const modeDot = document.getElementById("mode-dot");
+      const modeText = document.getElementById("mode-text");
+      const btnShadow = document.getElementById("btn-shadow");
+      if (currentShadowMode) {
+        modeDot.className = "dot shadow";
+        modeText.textContent = "SHADOW MODE (OBSERVE)";
+        btnShadow.className = "shadow-active";
+        btnShadow.textContent = "Switch to Active Block";
+      } else {
+        modeDot.className = "dot";
+        modeText.textContent = "ACTIVE BLOCK";
+        btnShadow.className = "";
+        btnShadow.textContent = "Enable Shadow Mode";
+      }
+
+      // KPI 1: Dollars Saved
+      document.getElementById("kpi-saved").textContent = fmtUsd(m.dollars_saved, 4);
+      document.getElementById("savings-pct-badge").textContent = `${Number(m.savings_pct || 0).toFixed(1)}% saved`;
+      document.getElementById("kpi-saved-sub").textContent =
+        `Routing ${fmtUsd(m.routing_savings_usd)} + Blocks ${fmtUsd(m.blocked_savings_usd)}`;
+
+      // KPI 2: Proxy p95 Overhead
+      const p95 = Number(m.p95_overhead_ms || 0);
+      document.getElementById("kpi-p95").textContent = fmtMs(p95);
+      const p95Badge = document.getElementById("p95-badge");
+      if (p95 <= 15.0) {
+        p95Badge.className = "badge badge-green";
+        p95Badge.textContent = "PASS (<15ms)";
+      } else {
+        p95Badge.className = "badge badge-red";
+        p95Badge.textContent = "HIGH (>15ms)";
+      }
+      document.getElementById("kpi-p95-sub").textContent =
+        `p50 ${fmtMs(m.p50_overhead_ms)} | p99 ${fmtMs(m.p99_overhead_ms)}`;
+
+      // KPI 3: Runaway Loops Killed
+      document.getElementById("kpi-loops").textContent = String(m.blocked_loops || 0);
+      document.getElementById("loops-badge").textContent = `${fmtUsd(m.loop_savings_usd, 2)} saved`;
+      document.getElementById("kpi-loops-sub").textContent =
+        `Total blocked: ${m.blocked_calls || 0} | Cap blocks: ${m.blocked_caps || 0}`;
+
+      // KPI 4: Failovers
+      document.getElementById("kpi-failovers").textContent = String(m.failovers_handled || 0);
+      document.getElementById("calls-badge").textContent = `${m.total_calls || 0} calls`;
+      document.getElementById("kpi-failovers-sub").textContent =
+        `Smart routed: ${m.smart_routed_calls || 0} | Errors: ${m.upstream_errors || 0}`;
+
+      // Spend Comparison Stacked Bar
+      const naiveTotal = Number(m.naive_total_baseline_usd || 0);
+      const spent = Number(m.routed_cost_usd || 0);
+      const routingSaved = Math.max(0, Number(m.routing_savings_usd || 0));
+      const blockedSaved = Math.max(0, Number(m.blocked_savings_usd || 0));
+
+      document.getElementById("baseline-badge").textContent = `Naive ${fmtUsd(naiveTotal, 2)}`;
+      document.getElementById("leg-spent").textContent = fmtUsd(spent, 4);
+      document.getElementById("leg-routing").textContent = fmtUsd(routingSaved, 4);
+      document.getElementById("leg-blocks").textContent = fmtUsd(blockedSaved, 4);
+
+      if (naiveTotal > 0) {
+        document.getElementById("bar-spent").style.width = `${(spent / naiveTotal) * 100}%`;
+        document.getElementById("bar-routing").style.width = `${(routingSaved / naiveTotal) * 100}%`;
+        document.getElementById("bar-loop").style.width = `${(blockedSaved / naiveTotal) * 100}%`;
+      } else {
+        document.getElementById("bar-spent").style.width = "0%";
+        document.getElementById("bar-routing").style.width = "0%";
+        document.getElementById("bar-loop").style.width = "0%";
+      }
+
+      // Router Leaderboard
+      const rtr = m.router || {};
+      const best = rtr.best_provider || "—";
+      document.getElementById("best-provider-badge").textContent = `Best: ${best}`;
+
+      const providersObj = rtr.providers || {};
+      const providers = Object.values(providersObj);
+      const tbody = document.getElementById("router-tbody");
+      if (providers.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);text-align:center;">No providers configured</td></tr>`;
+      } else {
+        tbody.innerHTML = providers.map(p => {
+          const isBest = p.id === best;
+          const errPct = (Number(p.ewma_error_rate || 0) * 100).toFixed(1) + "%";
+          const winPct = Number(p.win_rate_pct || 0).toFixed(1);
+          return `
+            <tr>
+              <td>
+                <div class="provider-name">
+                  <span>${p.id}</span>
+                  ${isBest ? '<span class="badge badge-green">TOP</span>' : ''}
+                </div>
+              </td>
+              <td>${Number(p.score || 0).toFixed(4)}</td>
+              <td>${fmtUsd(p.ewma_cost_usd, 3)}</td>
+              <td>${Number(p.ewma_latency_ms || 0).toFixed(1)}ms</td>
+              <td style="color:${Number(p.ewma_error_rate) > 0.05 ? 'var(--red)' : 'var(--muted)'};">${errPct}</td>
+              <td style="min-width:110px;">
+                <div>${winPct}% <span style="color:var(--muted);">(${p.wins || 0})</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width:${winPct}%;"></div></div>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      // Audit & Firewall Meta
+      const callLog = m.call_log || {};
+      document.getElementById("meta-log").textContent =
+        `${callLog.written_count || 0} written / ${callLog.dropped_count || 0} dropped`;
+      document.getElementById("meta-shadow").textContent =
+        `${m.shadow_would_block_calls || 0} calls (${fmtUsd(m.shadow_potential_savings_usd, 4)})`;
+
+      const caps = (m.firewall && m.firewall.caps) || {};
+      document.getElementById("meta-caps").textContent =
+        `${fmtUsd(caps.max_cost_per_call_usd || 0.1, 2)} call / ${fmtUsd(caps.max_cost_per_task_usd || 0.5, 2)} task`;
+      document.getElementById("meta-loop").textContent =
+        `Max ${caps.loop_max_repeats || 3} calls / ${caps.loop_window_seconds || 60}s`;
+
+      document.getElementById("footer-status").textContent =
+        `Last updated ${new Date().toLocaleTimeString()} • ${API_BASE}/metrics • Log: ${callLog.path || "logs/calls.jsonl"}`;
+    }
+
+    async function pollMetrics() {
+      try {
+        const res = await fetch(`${API_BASE}/metrics`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        renderMetrics(data);
+      } catch (err) {
+        document.getElementById("error-banner").style.display = "block";
+        document.getElementById("conn-dot").className = "dot offline";
+        document.getElementById("conn-text").textContent = "Disconnected";
+      }
+    }
+
+    document.getElementById("btn-shadow").addEventListener("click", async () => {
+      try {
+        await fetch(`${API_BASE}/admin/shadow-mode`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ shadow_mode: !currentShadowMode }),
+        });
+        await pollMetrics();
+      } catch (_) {}
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", async () => {
+      try {
+        await fetch(`${API_BASE}/admin/reset`, { method: "POST" });
+        await pollMetrics();
+      } catch (_) {}
+    });
+
+    pollMetrics();
+    setInterval(pollMetrics, 2000);
+  </script>
+</body>
+</html>

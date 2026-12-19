@@ -1,0 +1,41 @@
+# argus Self-Hosted VPC Deployment
+#
+# Production Shadow-Mode Pilot (no mock servers):
+#   cp .env.example .env
+#   # Set UPSTREAM_BASE_URL=https://api.openai.com in .env
+#   docker compose up -d
+#
+# Local Zero-Cost Demo (includes mock 402 + mock LLM server):
+#   UPSTREAM_BASE_URL=http://mock-providers:8001 docker compose --profile demo up --build
+
+services:
+  argus:
+    build: .
+    container_name: argus-proxy
+    restart: unless-stopped
+    ports:
+      - "${PROXY_PORT:-8000}:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PROXY_HOST: "0.0.0.0"
+      PROXY_PORT: "8000"
+      SHADOW_MODE: "${SHADOW_MODE:-true}"
+      FAIL_OPEN: "${FAIL_OPEN:-true}"
+      UPSTREAM_BASE_URL: "${UPSTREAM_BASE_URL:-https://api.openai.com}"
+      CALL_LOG_PATH: "/app/logs/calls.jsonl"
+    volumes:
+      - ./logs:/app/logs
+      - ./reports:/app/reports
+
+  mock-providers:
+    build: .
+    container_name: argus-mock-providers
+    profiles: ["demo"]
+    command: ["uvicorn", "mock_providers.server:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "${MOCK_PROVIDERS_PORT:-8001}:8001"
+    environment:
+      MOCK_PROVIDERS_HOST: "0.0.0.0"
+      MOCK_PROVIDERS_PORT: "8001"
